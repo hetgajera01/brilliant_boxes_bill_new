@@ -785,9 +785,6 @@
             <a id="modal-download-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">
               Download
             </a>
-            <a id="modal-external-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">
-              Open in Drive
-            </a>
             <button type="button" id="close-modal-btn" class="btn btn-ghost btn-sm" aria-label="Close">
               ✕
             </button>
@@ -809,7 +806,7 @@
   <script>
     (function () {
       window.APP_CONFIG = {
-        GOOGLE_SHEET_URL: 'https://docs.google.com/spreadsheets/d/1KFqih-B9zSZfzR8bp7oSa3JH3UvUJl_95LcfzLu7vMg/edit?usp=sharing',
+        GOOGLE_SHEET_URL: 'https://docs.google.com/spreadsheets/d/1KFqih-B9zSZfzR8bp7oSa3JH3UvUJl_95LcfzLu7vMg/edit?usp=drive_link',
         PARTIES_SHEET_NAME: 'Parties',
         BILLS_SHEET_NAME: 'Bills'
       };
@@ -851,7 +848,6 @@
     const modalTitle = document.getElementById('modal-title');
     const modalSubtitle = document.getElementById('modal-subtitle');
     const modalDownloadLink = document.getElementById('modal-download-link');
-    const modalExternalLink = document.getElementById('modal-external-link');
     const previewIframe = document.getElementById('preview-iframe');
 
     const SESSION_MOBILE_KEY = 'bill_portal_mobile';
@@ -1398,15 +1394,15 @@
           previewBtn.textContent = 'View Bill';
           previewBtn.addEventListener('click', () => openPreviewModal(bill));
 
-          const openLink = document.createElement('a');
-          openLink.href = bill.driveUrl;
-          openLink.target = '_blank';
-          openLink.rel = 'noopener noreferrer';
-          openLink.className = 'btn btn-outline btn-sm';
-          openLink.textContent = 'Open Drive';
+          const downloadLink = document.createElement('a');
+          downloadLink.href = bill.downloadUrl || bill.driveUrl;
+          downloadLink.target = '_blank';
+          downloadLink.rel = 'noopener noreferrer';
+          downloadLink.className = 'btn btn-outline btn-sm';
+          downloadLink.textContent = 'Download';
 
           actionsWrap.appendChild(previewBtn);
-          actionsWrap.appendChild(openLink);
+          actionsWrap.appendChild(downloadLink);
           tdActions.appendChild(actionsWrap);
         } else {
           const noLink = document.createElement('span');
@@ -1426,7 +1422,6 @@
     function openPreviewModal(bill) {
       modalTitle.textContent = `Bill #${bill.billNo || '-'}`;
       modalSubtitle.textContent = `${bill.billDate || ''} • ${formatINR(bill.amount)}`;
-      modalExternalLink.href = bill.driveUrl;
       modalDownloadLink.href = bill.downloadUrl || bill.driveUrl;
       previewIframe.src = bill.previewUrl || bill.driveUrl;
       previewModal.classList.remove('hidden');
