@@ -1065,7 +1065,7 @@
         driveUrl,
         fileId,
         previewUrl: fileId ? `https://drive.google.com/file/d/${fileId}/preview` : driveUrl,
-        downloadUrl: fileId ? `https://drive.google.com/uc?export=download&id=${fileId}` : driveUrl
+        downloadUrl: fileId ? `https://drive.usercontent.google.com/download?id=${fileId}&export=download&confirm=t` : ''
       };
     }
 
@@ -1395,11 +1395,16 @@
           previewBtn.addEventListener('click', () => openPreviewModal(bill));
 
           const downloadLink = document.createElement('a');
-          downloadLink.href = bill.downloadUrl || bill.driveUrl;
-          downloadLink.target = '_blank';
-          downloadLink.rel = 'noopener noreferrer';
+          downloadLink.href = bill.downloadUrl || '#';
           downloadLink.className = 'btn btn-outline btn-sm';
           downloadLink.textContent = 'Download';
+          downloadLink.setAttribute('download', '');
+          downloadLink.addEventListener('click', (event) => {
+            if (!bill.downloadUrl) {
+              event.preventDefault();
+              alert('A direct-download link could not be created. Please check that the Google Drive URL contains a file ID and that the PDF is shared with link access.');
+            }
+          });
 
           actionsWrap.appendChild(previewBtn);
           actionsWrap.appendChild(downloadLink);
@@ -1422,7 +1427,15 @@
     function openPreviewModal(bill) {
       modalTitle.textContent = `Bill #${bill.billNo || '-'}`;
       modalSubtitle.textContent = `${bill.billDate || ''} • ${formatINR(bill.amount)}`;
-      modalDownloadLink.href = bill.downloadUrl || bill.driveUrl;
+      modalDownloadLink.href = bill.downloadUrl || '#';
+      modalDownloadLink.removeAttribute('target');
+      modalDownloadLink.setAttribute('download', '');
+      modalDownloadLink.onclick = (event) => {
+        if (!bill.downloadUrl) {
+          event.preventDefault();
+          alert('A direct-download link could not be created. Please check the Google Drive file URL and sharing permissions.');
+        }
+      };
       previewIframe.src = bill.previewUrl || bill.driveUrl;
       previewModal.classList.remove('hidden');
     }
