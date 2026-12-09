@@ -754,7 +754,8 @@
                   <th>Bill No</th>
                   <th>Bill Date</th>
                   <th class="text-right">Amount (Rs)</th>
-                  <th class="text-right">Bill Document</th>
+                  <th class="text-right">Invoice</th>
+                  <th class="text-right">E-Way Bill</th>
                 </tr>
               </thead>
               <tbody id="bills-tbody"></tbody>
@@ -957,8 +958,17 @@
         ) {
           colMap.amount = idx;
         } else if (
+          colMap.ewaybill === undefined &&
+          (h === 'ewaybill' || h === 'e-way bill' || h === 'e way bill' || h === 'eway bill' ||
+           h === 'ewaybill link' || h === 'e-way bill link' || h === 'e way bill link' ||
+           h === 'eway bill link' || h === 'eway bill pdf')
+        ) {
+          colMap.ewaybill = idx;
+        } else if (
           colMap.driveLink === undefined &&
-          (h === 'google drive link' || h === 'drive link' || h === 'bill link' || h === 'pdf link' || h === 'link' || h === 'url')
+          (h === 'google drive link' || h === 'drive link' || h === 'bill link' ||
+           h === 'pdf link' || h === 'invoice' || h === 'invoice link' ||
+           h === 'invoice pdf' || h === 'link' || h === 'url')
         ) {
           colMap.driveLink = idx;
         }
@@ -1213,12 +1223,16 @@
         const rawLink = billsExtracted.colMap.driveLink !== undefined
           ? row[billsExtracted.colMap.driveLink]
           : '';
+        const rawEwaybillLink = billsExtracted.colMap.ewaybill !== undefined
+          ? row[billsExtracted.colMap.ewaybill]
+          : '';
 
-        if (!billNo && !rawAmount && !rawLink) continue;
+        if (!billNo && !rawAmount && !rawLink && !rawEwaybillLink) continue;
 
         const dateInfo = parseSheetDate(rawDate);
         const amount = parseAmount(rawAmount);
         const driveInfo = parseDriveLinks(rawLink);
+        const ewaybillInfo = parseDriveLinks(rawEwaybillLink);
         const matchedParty = resolvePartyForBill(partyName, partiesList);
 
         billsList.push({
@@ -1229,7 +1243,9 @@
           billDate: dateInfo.display,
           billTimestamp: dateInfo.timestamp,
           amount,
-          ...driveInfo
+          ...driveInfo,
+          ewaybillUrl: ewaybillInfo.driveUrl,
+          ewaybillDownloadUrl: ewaybillInfo.downloadUrl
         });
       }
 
@@ -1416,10 +1432,34 @@
           tdActions.appendChild(noLink);
         }
 
+        const tdEwaybill = document.createElement('td');
+        tdEwaybill.className = 'text-right';
+
+        if (bill.ewaybillUrl) {
+          const ewaybillDownload = document.createElement('a');
+          ewaybillDownload.href = bill.ewaybillDownloadUrl || '#';
+          ewaybillDownload.className = 'btn btn-outline btn-sm';
+          ewaybillDownload.textContent = 'Download';
+          ewaybillDownload.setAttribute('download', '');
+          ewaybillDownload.addEventListener('click', (event) => {
+            if (!bill.ewaybillDownloadUrl) {
+              event.preventDefault();
+              alert('A direct-download link could not be created for this E-Way Bill. Please check the Google Drive URL and sharing permissions.');
+            }
+          });
+          tdEwaybill.appendChild(ewaybillDownload);
+        } else {
+          const noEwaybill = document.createElement('span');
+          noEwaybill.className = 'muted';
+          noEwaybill.textContent = 'Not attached';
+          tdEwaybill.appendChild(noEwaybill);
+        }
+
         tr.appendChild(tdNo);
         tr.appendChild(tdDate);
         tr.appendChild(tdAmount);
         tr.appendChild(tdActions);
+        tr.appendChild(tdEwaybill);
         billsTbody.appendChild(tr);
       }
     }
