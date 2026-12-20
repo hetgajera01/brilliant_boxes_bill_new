@@ -674,6 +674,20 @@
             View Bills
           </button>
         </form>
+        <button type="button" id="show-admin-login" class="btn btn-outline btn-block" style="margin-top:14px">Admin Login</button>
+        <form id="admin-form" class="auth-form hidden" style="margin-top:18px">
+          <div class="field">
+            <label for="admin-username">Admin Username</label>
+            <input id="admin-username" type="text" autocomplete="username" placeholder="Enter admin username" required />
+          </div>
+          <div class="field">
+            <label for="admin-password">Admin Password</label>
+            <input id="admin-password" type="password" autocomplete="current-password" placeholder="Enter admin password" required />
+            <span class="hint">Admin access shows bills for all parties.</span>
+          </div>
+          <button type="submit" id="admin-login-btn" class="btn btn-primary btn-block">Login as Admin</button>
+          <button type="button" id="back-to-party-login" class="btn btn-ghost btn-block" style="margin-top:8px">Back to Party Login</button>
+        </form>
       </div>
       <footer class="login-footer">© Brilliant Boxes Corporation, Ahmedabad</footer>
     </section>
@@ -751,6 +765,7 @@
             <table class="bills-table">
               <thead>
                 <tr>
+                  <th>Party Name</th>
                   <th>Bill No</th>
                   <th>Bill Date</th>
                   <th class="text-right">Amount (Rs)</th>
@@ -826,6 +841,12 @@
     const mobileForm = document.getElementById('mobile-form');
     const mobileInput = document.getElementById('mobile-input');
     const loginBtn = document.getElementById('login-btn');
+    const adminForm = document.getElementById('admin-form');
+    const adminUsername = document.getElementById('admin-username');
+    const adminPassword = document.getElementById('admin-password');
+    const adminLoginBtn = document.getElementById('admin-login-btn');
+    const showAdminLoginBtn = document.getElementById('show-admin-login');
+    const backToPartyLoginBtn = document.getElementById('back-to-party-login');
 
     const partyBadge = document.getElementById('party-badge');
     const userMobilePill = document.getElementById('user-mobile-pill');
@@ -852,7 +873,14 @@
     const previewIframe = document.getElementById('preview-iframe');
 
     const SESSION_MOBILE_KEY = 'bill_portal_mobile';
+    const SESSION_ADMIN_KEY = 'bill_portal_admin';
 
+    // BASIC DEMO LOGIN ONLY: change these values before use.
+    // Credentials embedded in HTML can be viewed by anyone inspecting the source.
+    const ADMIN_USERNAME = 'admin';
+    const ADMIN_PASSWORD = 'Admin@1234';
+
+    let isAdmin = false;
     let currentMobile = '';
     let allBills = [];
 
@@ -1322,6 +1350,53 @@
       hideAlert(loginAlert);
     }
 
+    showAdminLoginBtn.addEventListener('click', () => {
+      mobileForm.classList.add('hidden');
+      showAdminLoginBtn.classList.add('hidden');
+      adminForm.classList.remove('hidden');
+      hideAlert(loginAlert);
+    });
+
+    backToPartyLoginBtn.addEventListener('click', () => {
+      adminForm.classList.add('hidden');
+      mobileForm.classList.remove('hidden');
+      showAdminLoginBtn.classList.remove('hidden');
+      hideAlert(loginAlert);
+    });
+
+    adminForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideAlert(loginAlert);
+      if (adminUsername.value.trim() !== ADMIN_USERNAME || adminPassword.value !== ADMIN_PASSWORD) {
+        showAlert(loginAlert, 'Invalid admin username or password.', 'error');
+        return;
+      }
+      adminLoginBtn.disabled = true;
+      adminLoginBtn.textContent = 'Loading all bills...';
+      try {
+        const data = await loadGoogleSheetData();
+        isAdmin = true;
+        currentMobile = '';
+        sessionStorage.removeItem(SESSION_MOBILE_KEY);
+        sessionStorage.setItem(SESSION_ADMIN_KEY, 'true');
+        const totalAmount = data.bills.reduce((sum, bill) => sum + (bill.amount || 0), 0);
+        const latestBill = [...data.bills].sort((a, b) => (b.billTimestamp || 0) - (a.billTimestamp || 0))[0];
+        applyBillsPayload({
+          mobile: '',
+          partyNames: ['Admin • All Parties'],
+          bills: data.bills,
+          summary: { totalBills: data.bills.length, totalAmount, latestBillDate: latestBill ? latestBill.billDate : null },
+          syncedAt: data.syncedAt
+        });
+        showDashboardView();
+      } catch (err) {
+        showAlert(loginAlert, err.message || 'Unable to load all bills.', 'error');
+      } finally {
+        adminLoginBtn.disabled = false;
+        adminLoginBtn.textContent = 'Login as Admin';
+      }
+    });
+
     mobileForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       hideAlert(loginAlert);
@@ -1336,6 +1411,8 @@
           throw new Error('This mobile number is not registered in our billing records. Please contact our office.');
         }
 
+        isAdmin = false;
+        sessionStorage.removeItem(SESSION_ADMIN_KEY);
         currentMobile = data.mobile;
         sessionStorage.setItem(SESSION_MOBILE_KEY, data.mobile);
         applyBillsPayload(data);
@@ -1355,6 +1432,7 @@
       let filtered = allBills.filter((bill) => {
         if (!query) return true;
         return (
+          String(bill.partyNameInBill || bill.matchedPartyName || '').toLowerCase().includes(query) ||
           String(bill.billNo || '').toLowerCase().includes(query) ||
           String(bill.billDate || '').toLowerCase().includes(query) ||
           String(bill.amount || '').includes(query)
@@ -1384,6 +1462,9 @@
 
       for (const bill of filtered) {
         const tr = document.createElement('tr');
+
+        const tdParty = document.createElement('td');
+        tdParty.textContent = bill.partyNameInBill || bill.matchedPartyName || '-';
 
         const tdNo = document.createElement('td');
         const badge = document.createElement('span');
@@ -1472,6 +1553,7 @@
           tdEwaybill.appendChild(noEwaybill);
         }
 
+        tr.appendChild(tdParty);
         tr.appendChild(tdNo);
         tr.appendChild(tdDate);
         tr.appendChild(tdAmount);
@@ -1516,7 +1598,7 @@
     function applyBillsPayload(data) {
       const partyTitle = (data.partyNames || []).join(' / ');
       partyBadge.textContent = partyTitle;
-      userMobilePill.textContent = `+91 ${data.mobile}`;
+      userMobilePill.textContent = isAdmin ? 'Admin' : `+91 ${data.mobile}`;
       statParty.textContent = partyTitle || '-';
       statParty.title = partyTitle;
       statCount.textContent = String(data.summary.totalBills);
@@ -1533,6 +1615,14 @@
     async function loadBills() {
       hideAlert(dashboardAlert);
 
+      if (sessionStorage.getItem(SESSION_ADMIN_KEY) === 'true') {
+        isAdmin = true;
+        const data = await loadGoogleSheetData();
+        const totalAmount = data.bills.reduce((sum, bill) => sum + (bill.amount || 0), 0);
+        const latestBill = [...data.bills].sort((a, b) => (b.billTimestamp || 0) - (a.billTimestamp || 0))[0];
+        applyBillsPayload({ mobile: '', partyNames: ['Admin • All Parties'], bills: data.bills, summary: { totalBills: data.bills.length, totalAmount, latestBillDate: latestBill ? latestBill.billDate : null }, syncedAt: data.syncedAt });
+        return true;
+      }
       const activeMobile = sessionStorage.getItem(SESSION_MOBILE_KEY) || currentMobile;
       if (!activeMobile) {
         showLoginView();
@@ -1565,6 +1655,8 @@
 
     logoutBtn.addEventListener('click', () => {
       sessionStorage.removeItem(SESSION_MOBILE_KEY);
+      sessionStorage.removeItem(SESSION_ADMIN_KEY);
+      isAdmin = false;
       allBills = [];
       currentMobile = '';
       mobileInput.value = '';
@@ -1574,6 +1666,10 @@
     // Initialize on load
     (async function init() {
       try {
+        if (sessionStorage.getItem(SESSION_ADMIN_KEY) === 'true') {
+          const ok = await loadBills();
+          if (ok) { showDashboardView(); return; }
+        }
         if (sessionStorage.getItem(SESSION_MOBILE_KEY)) {
           const ok = await loadBills();
           if (ok) {
